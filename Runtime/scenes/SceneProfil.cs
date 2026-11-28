@@ -222,23 +222,30 @@ namespace fwp.scenes
 				return;
 			}
 
-			solveHelperLayers();
-
 			// base layer search
 			solveLayers(Context, getPaths());
 
 			// nothing here
 			// but context might want to add stuff
-			solveDeps();
-			solveStatics();
+			solveContextuals();
 
 			if (!IsValid)
 			{
 				Debug.LogWarning("profil path must not be null : " + Context);
 				Debug.LogWarning("maybe context is not added to build settings");
 			}
+		}
 
-			solveHelperLayers();
+		/// <summary>
+		/// (re)solve deps[], statics[] & helpers[]
+		/// overrides may depend on external state (prefs, toggles)
+		/// so this must be called again before each load
+		/// </summary>
+		public void solveContextuals()
+		{
+			solveDeps();
+			solveStatics();
+			solveHelperLayers(); // after layers : helpers are picked FROM layers
 		}
 
 		/// <summary>
@@ -944,6 +951,9 @@ namespace fwp.scenes
 			// first check that scenes are added to build settings ?
 			if (forceAddBuildSettings) forceAddToBuildSettings();
 
+			// lists are cached since ctor : external state (toggles, prefs) may have changed
+			editorResolveContextuals();
+
 			log($"editorLoad <b>{label}</b>");
 			if (verbose) Debug.Log(stringify());
 
@@ -972,6 +982,33 @@ namespace fwp.scenes
 			{
 				if (verbose) log($"loading layer:{toLoads[i]}");
 				SceneLoaderEditor.loadScene(toLoads[i]); // additive
+			}
+		}
+
+		/// <summary>
+		/// re-solve deps/statics/helpers
+		/// and close scenes that are no longer part of any of these lists
+		/// (ie : a static that was toggled off)
+		/// </summary>
+		void editorResolveContextuals()
+		{
+			HashSet<string> before = new();
+			before.UnionWith(deps);
+			before.UnionWith(statics);
+			before.UnionWith(helpers);
+
+			solveContextuals();
+
+			before.ExceptWith(deps);
+			before.ExceptWith(statics);
+			before.ExceptWith(helpers);
+
+			foreach (var l in layers) before.Remove(l.Name); // never close a layer here
+
+			foreach (var nm in before)
+			{
+				if (verbose) log($"no longer contextual, closing : {nm}");
+				SceneLoaderEditor.unloadScene(nm);
 			}
 		}
 
