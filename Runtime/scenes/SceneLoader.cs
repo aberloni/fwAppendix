@@ -72,6 +72,9 @@ namespace fwp.scenes
             return SceneLoaderRunner.createLoader().coroLoadScenes(sceneNames);
         }
 
+        static public void unloadScene(Scene sc) => SceneUnloader.unloadScene(sc);
+        static public void unloadScene(string nm, System.Action onComplete = null) => SceneUnloader.unloadScene(nm, onComplete);
+
         static public void unloadSceneByExactName(string sceneName)
         {
             if (verbose)
